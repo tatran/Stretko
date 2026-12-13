@@ -109,7 +109,7 @@ export default async (req) => {
           {
             ok: false,
             error:
-              'Nesprávne údaje. Zadajte svoje krstné meno a telefónne číslo bez medzier (napr. Lubos940214788).',
+              'Nesprávne údaje. Zadajte svoje krstné meno a telefónne číslo bez medzier (napr. Peter905123456).',
           },
           401
         );

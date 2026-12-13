@@ -198,10 +198,12 @@
 
     container.innerHTML = filtered
       .map((p) => {
+        const isSelf = state.attendeeId && String(p.id) === String(state.attendeeId);
         const fullName = `${p.firstName} ${p.surname}`.trim();
         const maidenHtml = p.altSurname
           ? `<span class="card-maiden">rod./vyd. ${escapeHtml(p.altSurname)}</span>`
           : '';
+        const selfBadgeHtml = isSelf ? '<span class="self-badge">Vaša karta</span>' : '';
 
         const phonesHtml = p.phones
           .map(
@@ -246,10 +248,10 @@
             </div>`;
 
         return `
-          <article class="attendee-card${p.deceased ? ' is-memoriam' : ''}">
+          <article class="attendee-card${p.deceased ? ' is-memoriam' : ''}${isSelf ? ' is-self' : ''}">
             <div class="card-top">
               <div class="card-name-wrap">
-                <span class="card-id">#${p.id}</span>
+                <span class="card-id">#${p.id}${selfBadgeHtml}</span>
                 <h3 class="card-name">${escapeHtml(fullName)}</h3>
                 ${maidenHtml}
               </div>
@@ -283,7 +285,9 @@
 
     const rowsHtml = filtered
       .map((p) => {
+        const isSelf = state.attendeeId && String(p.id) === String(state.attendeeId);
         const fullName = `${p.firstName} ${p.surname}`.trim();
+        const selfBadgeHtml = isSelf ? '<span class="self-badge">Vaša karta</span>' : '';
         const phones = p.phones
           .map((ph) => `<a href="tel:${escapeHtml(ph.replace(/\s+/g, ''))}">${escapeHtml(ph)}</a>`)
           .join('<br>');
@@ -309,10 +313,10 @@
             <button type="button" class="edit-btn" data-edit-id="${p.id}" style="margin-top:4px;">Upraviť</button>`;
 
         return `
-          <tr class="${p.deceased ? 'is-memoriam' : ''}">
+          <tr class="${p.deceased ? 'is-memoriam' : ''}${isSelf ? ' is-self' : ''}">
             <td>#${p.id}</td>
             <td>
-              <strong>${escapeHtml(fullName)}</strong>
+              <strong>${escapeHtml(fullName)}</strong>${selfBadgeHtml}
               ${p.altSurname ? `<br><small>rod./vyd. ${escapeHtml(p.altSurname)}</small>` : ''}
             </td>
             <td>${phones || '<span class="contact-missing">—</span>'}</td>

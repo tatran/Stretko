@@ -637,6 +637,33 @@ body {
   border-color: #d4d4d8;
 }
 
+.attendee-card.is-self {
+  background: linear-gradient(180deg, #fff9f0 0%, #ffffff 100%);
+  border: 2px solid var(--accent);
+  box-shadow: 0 10px 26px rgba(184, 107, 40, 0.16);
+}
+
+.self-badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+}
+
+.attendees-table tr.is-self {
+  background: #fff8ee;
+}
+
+.attendees-table tr.is-self td:first-child {
+  border-left: 4px solid var(--accent);
+}
+
 .card-top {
   display: flex;
   justify-content: space-between;
