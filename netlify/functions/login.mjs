@@ -34,6 +34,19 @@ export default async (req) => {
 
   const sql = neon(dbUrl);
 
+  async function recordLoginLog({ enteredCode, matchedName, attendeeId, success }) {
+    try {
+      await sql`
+        INSERT INTO public.stretko_1997_login_logs
+          (entered_code, matched_name, attendee_id, success)
+        VALUES
+          (${String(enteredCode || '').slice(0, 80)}, ${String(matchedName || '').slice(0, 120)}, ${attendeeId ?? null}, ${Boolean(success)})
+      `;
+    } catch (_) {
+      // Tabuľka logov ešte nemusí existovať – prihlásenie tým neblokujeme
+    }
+  }
+
   if (req.method === 'GET') {
     try {
       const rows = await sql`
@@ -66,6 +79,12 @@ export default async (req) => {
 
       const organizerCode = String(process.env.ACCESS_CODE || '').trim();
       if (organizerCode && rawCode === organizerCode) {
+        await recordLoginLog({
+          enteredCode: '***',
+          matchedName: 'Organizátor',
+          attendeeId: null,
+          success: true,
+        });
         const token = signToken({
           attendeeId: null,
           isAdmin: true,
@@ -108,6 +127,12 @@ export default async (req) => {
       }
 
       if (!matched) {
+        await recordLoginLog({
+          enteredCode: rawCode,
+          matchedName: rawCode,
+          attendeeId: null,
+          success: false,
+        });
         return jsonResponse(
           {
             ok: false,
@@ -119,6 +144,12 @@ export default async (req) => {
       }
 
       const fullName = `${matched.first_name} ${matched.surname}`.trim();
+      await recordLoginLog({
+        enteredCode: matched.first_name,
+        matchedName: fullName,
+        attendeeId: matched.attendee_id,
+        success: true,
+      });
       const isAdmin = ADMIN_IDS.has(matched.attendee_id);
       const token = signToken({
         attendeeId: matched.attendee_id,

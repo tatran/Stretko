@@ -28,6 +28,24 @@ export default async (req) => {
 
   try {
     if (req.method === 'GET') {
+      const url = new URL(req.url);
+      if (url.searchParams.get('logs') === '1') {
+        if (!isSessionAdmin(session)) {
+          return jsonResponse({ ok: false, error: 'Prístup iba pre administrátora.' }, 403);
+        }
+        try {
+          const logs = await sql`
+            SELECT id, logged_at, matched_name, attendee_id, success
+            FROM public.stretko_1997_login_logs
+            ORDER BY logged_at DESC
+            LIMIT 100
+          `;
+          return jsonResponse({ ok: true, logs });
+        } catch {
+          return jsonResponse({ ok: true, logs: [] });
+        }
+      }
+
       const rows = await sql`
         SELECT
           attendee_id,

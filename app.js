@@ -442,6 +442,38 @@
     setText('auth-user-name', label);
     populateRsvpSelect();
     render();
+    const logsSection = document.getElementById('admin-logs-section');
+    if (logsSection) {
+      logsSection.hidden = !state.isAdmin;
+      if (state.isAdmin) loadAdminLogs();
+    }
+  }
+
+  async function loadAdminLogs() {
+    const tbody = document.getElementById('admin-logs-body');
+    if (!tbody || !state.token || !state.isAdmin) return;
+    try {
+      const res = await fetch(`${API_BASE}/rsvp?logs=1`, {
+        headers: { Authorization: `Bearer ${state.token}` },
+      });
+      const data = await res.json();
+      if (!data?.ok || !Array.isArray(data.logs) || data.logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3">Zatiaľ žiadne záznamy prihlásení.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.logs
+        .map((l) => {
+          const dt = new Date(l.logged_at).toLocaleString('sk-SK');
+          const badge = l.success
+            ? '<span class="status-badge status-going">Úspešné</span>'
+            : '<span class="status-badge status-not-going">Neúspešné</span>';
+          const who = l.attendee_id ? `${escapeHtml(l.matched_name)} (#${l.attendee_id})` : escapeHtml(l.matched_name);
+          return `<tr><td>${escapeHtml(dt)}</td><td>${who}</td><td>${badge}</td></tr>`;
+        })
+        .join('');
+    } catch (_) {
+      tbody.innerHTML = '<tr><td colspan="3">Nepodarilo sa načítať históriu prihlásení.</td></tr>';
+    }
   }
 
   function showLoginView() {
@@ -776,6 +808,11 @@
     });
 
     document.getElementById('export-csv-btn').addEventListener('click', exportCsv);
+
+    const refreshLogsBtn = document.getElementById('refresh-logs-btn');
+    if (refreshLogsBtn) {
+      refreshLogsBtn.addEventListener('click', loadAdminLogs);
+    }
   }
 
   bindEvents();
