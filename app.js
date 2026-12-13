@@ -27,11 +27,18 @@
     token: localStorage.getItem(TOKEN_KEY) || '',
     user: localStorage.getItem(USER_KEY) || 'Spolužiak',
     attendeeId: localStorage.getItem(ATTENDEE_ID_KEY) || '',
+    isAdmin: false,
     attendees: [],
     filter: 'all',
     search: '',
     view: 'cards',
   };
+
+  function canEditPerson(person) {
+    if (!person || person.deceased) return false;
+    if (state.isAdmin) return true;
+    return Boolean(state.attendeeId && String(person.id) === String(state.attendeeId));
+  }
 
   function normalizeText(str) {
     return (str || '')
@@ -240,12 +247,14 @@
 
         const footerHtml = p.deceased
           ? `<div class="card-footer"><span class="card-maiden">Spomíname s úctou</span></div>`
-          : `<div class="card-footer">
-              <select class="status-select" data-id="${p.id}" aria-label="Stav účasti pre ${escapeHtml(fullName)}">
-                ${renderStatusOptions(p.status)}
-              </select>
-              <button type="button" class="edit-btn" data-edit-id="${p.id}">Doplniť / upraviť</button>
-            </div>`;
+          : canEditPerson(p)
+            ? `<div class="card-footer">
+                <select class="status-select" data-id="${p.id}" aria-label="Stav účasti pre ${escapeHtml(fullName)}">
+                  ${renderStatusOptions(p.status)}
+                </select>
+                <button type="button" class="edit-btn" data-edit-id="${p.id}">Doplniť / upraviť</button>
+              </div>`
+            : '';
 
         return `
           <article class="attendee-card${p.deceased ? ' is-memoriam' : ''}${isSelf ? ' is-self' : ''}">
@@ -307,10 +316,12 @@
 
         const actionCell = p.deceased
           ? '<span class="status-badge status-memoriam">In memoriam</span>'
-          : `<select class="status-select" data-id="${p.id}" aria-label="Stav účasti pre ${escapeHtml(fullName)}">
-              ${renderStatusOptions(p.status)}
-            </select>
-            <button type="button" class="edit-btn" data-edit-id="${p.id}" style="margin-top:4px;">Upraviť</button>`;
+          : canEditPerson(p)
+            ? `<select class="status-select" data-id="${p.id}" aria-label="Stav účasti pre ${escapeHtml(fullName)}">
+                ${renderStatusOptions(p.status)}
+              </select>
+              <button type="button" class="edit-btn" data-edit-id="${p.id}" style="margin-top:4px;">Upraviť</button>`
+            : `<span class="status-badge ${STATUS_CLASSES[p.status] || 'status-uncontacted'}">${escapeHtml(STATUS_LABELS[p.status] || 'Neoslovený')}</span>`;
 
         return `
           <tr class="${p.deceased ? 'is-memoriam' : ''}${isSelf ? ' is-self' : ''}">
@@ -366,11 +377,11 @@
     const select = document.getElementById('rsvp-attendee');
     if (!select) return;
     const sorted = [...state.attendees]
-      .filter((p) => !p.deceased)
+      .filter((p) => canEditPerson(p))
       .sort((a, b) => a.surname.localeCompare(b.surname, 'sk'));
 
     select.innerHTML =
-      '<option value="">— Vyber si svoje meno —</option>' +
+      (state.isAdmin ? '<option value="">— Vyber si svoje meno —</option>' : '') +
       sorted
         .map((p) => {
           const label = `${p.surname} ${p.firstName}${p.altSurname ? ` (${p.altSurname})` : ''}`;
@@ -387,7 +398,8 @@
     document.getElementById('auth-gate').hidden = true;
     document.getElementById('auth-bar').hidden = false;
     document.getElementById('protected-content').hidden = false;
-    setText('auth-user-name', state.user || 'Spolužiak');
+    const label = state.isAdmin ? `${state.user || 'Organizátor'} (Admin)` : state.user || 'Spolužiak';
+    setText('auth-user-name', label);
     populateRsvpSelect();
     render();
   }
@@ -395,6 +407,7 @@
   function showLoginView() {
     state.token = '';
     state.attendeeId = '';
+    state.isAdmin = false;
     state.attendees = [];
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
@@ -437,6 +450,15 @@
       const data = await res.json();
       if (data?.ok && Array.isArray(data.attendees)) {
         state.attendees = data.attendees;
+        if (data.me) {
+          state.isAdmin = Boolean(data.me.isAdmin);
+          if (data.me.attendeeId) {
+            state.attendeeId = String(data.me.attendeeId);
+          }
+          if (data.me.user) {
+            state.user = data.me.user;
+          }
+        }
         showProtectedView();
         return true;
       }
@@ -560,6 +582,7 @@
         state.token = data.token;
         state.user = data.user || 'Spolužiak';
         state.attendeeId = data.attendeeId ? String(data.attendeeId) : '';
+        state.isAdmin = Boolean(data.isAdmin);
         localStorage.setItem(TOKEN_KEY, state.token);
         localStorage.setItem(USER_KEY, state.user);
         if (state.attendeeId) {

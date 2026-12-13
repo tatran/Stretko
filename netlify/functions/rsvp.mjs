@@ -2,6 +2,11 @@ import { neon } from '@neondatabase/serverless';
 import { CORS_HEADERS, jsonResponse, verifyToken } from './_auth.mjs';
 
 const ALLOWED_STATUSES = new Set(['uncontacted', 'invited', 'going', 'maybe', 'not-going']);
+const ADMIN_IDS = new Set([25, 60]); // 25: Lubos Kostros, 60: Beata Svecova
+
+function isSessionAdmin(session) {
+  return Boolean(session?.isAdmin) || ADMIN_IDS.has(Number(session?.attendeeId));
+}
 
 export default async (req) => {
   if (req.method === 'OPTIONS') {
@@ -59,7 +64,15 @@ export default async (req) => {
         updatedAt: row.updated_at,
       }));
 
-      return jsonResponse({ ok: true, attendees });
+      return jsonResponse({
+        ok: true,
+        attendees,
+        me: {
+          attendeeId: session.attendeeId ?? null,
+          isAdmin: isSessionAdmin(session),
+          user: session.user || 'Spolužiak',
+        },
+      });
     }
 
     if (req.method === 'POST') {
@@ -67,6 +80,17 @@ export default async (req) => {
       const id = Number.parseInt(body?.id, 10);
       if (!Number.isInteger(id) || id < 1 || id > 500) {
         return jsonResponse({ ok: false, error: 'Neplatné ID spolužiaka.' }, 400);
+      }
+
+      const canEdit = isSessionAdmin(session) || Number(session.attendeeId) === id;
+      if (!canEdit) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: 'Meniť údaje môže iba majiteľ karty alebo administrátor.',
+          },
+          403
+        );
       }
 
       const existingRows = await sql`

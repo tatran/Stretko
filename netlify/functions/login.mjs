@@ -1,6 +1,8 @@
 import { neon } from '@neondatabase/serverless';
 import { CORS_HEADERS, jsonResponse, signToken } from './_auth.mjs';
 
+const ADMIN_IDS = new Set([25, 60]); // 25: Lubos Kostros, 60: Beata Svecova
+
 function normalizeName(str) {
   return String(str || '')
     .normalize('NFD')
@@ -66,10 +68,11 @@ export default async (req) => {
       if (organizerCode && rawCode === organizerCode) {
         const token = signToken({
           attendeeId: null,
+          isAdmin: true,
           user: 'Organizátor',
           exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
         });
-        return jsonResponse({ ok: true, token, user: 'Organizátor', attendeeId: null });
+        return jsonResponse({ ok: true, token, user: 'Organizátor', attendeeId: null, isAdmin: true });
       }
 
       const normInput = normalizeName(rawCode);
@@ -116,8 +119,10 @@ export default async (req) => {
       }
 
       const fullName = `${matched.first_name} ${matched.surname}`.trim();
+      const isAdmin = ADMIN_IDS.has(matched.attendee_id);
       const token = signToken({
         attendeeId: matched.attendee_id,
+        isAdmin,
         user: fullName,
         exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
       });
@@ -127,6 +132,7 @@ export default async (req) => {
         token,
         user: fullName,
         attendeeId: matched.attendee_id,
+        isAdmin,
       });
     } catch {
       return jsonResponse({ ok: false, error: 'Neplatná požiadavka.' }, 400);
