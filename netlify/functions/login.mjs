@@ -1,18 +1,39 @@
 import { neon } from '@neondatabase/serverless';
 import { CORS_HEADERS, jsonResponse, signToken } from './_auth.mjs';
 
+function normalizeName(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+function phoneVariants(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.length < 7) return [];
+  const variants = new Set([digits]);
+  const noLeadingZeros = digits.replace(/^0+/, '');
+  if (noLeadingZeros.length >= 7) variants.add(noLeadingZeros);
+  const withoutCountry = noLeadingZeros.replace(/^(421|420|44|1)/, '').replace(/^0+/, '');
+  if (withoutCountry.length >= 7) variants.add(withoutCountry);
+  return [...variants];
+}
+
 export default async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
+  const dbUrl = process.env.DATABASE_URL;
+  if (!dbUrl) {
+    return jsonResponse({ ok: false, error: 'DATABASE_URL nie je nastavená.' }, 500);
+  }
+
+  const sql = neon(dbUrl);
+
   if (req.method === 'GET') {
-    const dbUrl = process.env.DATABASE_URL;
-    if (!dbUrl) {
-      return jsonResponse({ ok: false, error: 'DATABASE_URL nie je nastavená.' }, 500);
-    }
     try {
-      const sql = neon(dbUrl);
       const rows = await sql`
         SELECT
           COUNT(*)::int AS total,
@@ -36,20 +57,77 @@ export default async (req) => {
   if (req.method === 'POST') {
     try {
       const body = await req.json();
-      const inputCode = String(body?.code || '').trim();
-      const expectedCode = String(process.env.ACCESS_CODE || 'SvF1997').trim();
-
-      if (!inputCode || inputCode !== expectedCode) {
-        return jsonResponse({ ok: false, error: 'Nesprávny prístupový kód.' }, 401);
+      const rawCode = String(body?.code || '').trim();
+      if (!rawCode) {
+        return jsonResponse({ ok: false, error: 'Zadajte prihlasovací kód.' }, 400);
       }
 
-      const displayName = String(body?.name || '').trim().slice(0, 80) || 'Spolužiak';
+      const organizerCode = String(process.env.ACCESS_CODE || '').trim();
+      if (organizerCode && rawCode === organizerCode) {
+        const token = signToken({
+          attendeeId: null,
+          user: 'Organizátor',
+          exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
+        });
+        return jsonResponse({ ok: true, token, user: 'Organizátor', attendeeId: null });
+      }
+
+      const normInput = normalizeName(rawCode);
+      const rows = await sql`
+        SELECT attendee_id, first_name, surname, phones, custom_phone
+        FROM public.stretko_1997_rsvp
+        WHERE deceased = FALSE
+      `;
+
+      let matched = null;
+      for (const row of rows) {
+        const normFirst = normalizeName(row.first_name);
+        if (!normFirst || !normInput.startsWith(normFirst)) continue;
+
+        const restDigits = normInput.slice(normFirst.length).replace(/\D/g, '');
+        if (restDigits.length < 7) continue;
+
+        const allPhones = [
+          ...(Array.isArray(row.phones) ? row.phones : []),
+          ...(row.custom_phone ? [row.custom_phone] : []),
+        ];
+
+        const allowedVariants = new Set();
+        for (const ph of allPhones) {
+          for (const v of phoneVariants(ph)) allowedVariants.add(v);
+        }
+
+        const restNoZeros = restDigits.replace(/^0+/, '');
+        if (allowedVariants.has(restDigits) || allowedVariants.has(restNoZeros)) {
+          matched = row;
+          break;
+        }
+      }
+
+      if (!matched) {
+        return jsonResponse(
+          {
+            ok: false,
+            error:
+              'Nesprávne údaje. Zadajte svoje krstné meno a telefónne číslo bez medzier (napr. Lubos940214788).',
+          },
+          401
+        );
+      }
+
+      const fullName = `${matched.first_name} ${matched.surname}`.trim();
       const token = signToken({
-        user: displayName,
+        attendeeId: matched.attendee_id,
+        user: fullName,
         exp: Date.now() + 30 * 24 * 60 * 60 * 1000,
       });
 
-      return jsonResponse({ ok: true, token, user: displayName });
+      return jsonResponse({
+        ok: true,
+        token,
+        user: fullName,
+        attendeeId: matched.attendee_id,
+      });
     } catch {
       return jsonResponse({ ok: false, error: 'Neplatná požiadavka.' }, 400);
     }

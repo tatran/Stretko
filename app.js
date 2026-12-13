@@ -2,6 +2,7 @@
   const API_BASE = 'https://svf-zilina-1997-stretko.netlify.app/.netlify/functions';
   const TOKEN_KEY = 'svf_zilina_1997_token_v1';
   const USER_KEY = 'svf_zilina_1997_user_v1';
+  const ATTENDEE_ID_KEY = 'svf_zilina_1997_attendee_id_v1';
   const EVENT_DATE = new Date('2027-06-26T14:00:00+02:00');
 
   const STATUS_LABELS = {
@@ -25,6 +26,7 @@
   let state = {
     token: localStorage.getItem(TOKEN_KEY) || '',
     user: localStorage.getItem(USER_KEY) || 'Spolužiak',
+    attendeeId: localStorage.getItem(ATTENDEE_ID_KEY) || '',
     attendees: [],
     filter: 'all',
     search: '',
@@ -371,6 +373,10 @@
           return `<option value="${p.id}">${escapeHtml(label)}</option>`;
         })
         .join('');
+
+    if (state.attendeeId) {
+      select.value = String(state.attendeeId);
+    }
   }
 
   function showProtectedView() {
@@ -384,9 +390,11 @@
 
   function showLoginView() {
     state.token = '';
+    state.attendeeId = '';
     state.attendees = [];
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(ATTENDEE_ID_KEY);
     document.getElementById('auth-gate').hidden = false;
     document.getElementById('auth-bar').hidden = true;
     document.getElementById('protected-content').hidden = true;
@@ -533,12 +541,11 @@
       btn.textContent = 'Overujem…';
 
       try {
-        const name = document.getElementById('login-name').value.trim();
         const code = document.getElementById('login-code').value.trim();
         const res = await fetch(`${API_BASE}/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, code }),
+          body: JSON.stringify({ code }),
         });
         const data = await res.json();
         if (!res.ok || !data?.ok || !data.token) {
@@ -548,8 +555,14 @@
         }
         state.token = data.token;
         state.user = data.user || 'Spolužiak';
+        state.attendeeId = data.attendeeId ? String(data.attendeeId) : '';
         localStorage.setItem(TOKEN_KEY, state.token);
         localStorage.setItem(USER_KEY, state.user);
+        if (state.attendeeId) {
+          localStorage.setItem(ATTENDEE_ID_KEY, state.attendeeId);
+        } else {
+          localStorage.removeItem(ATTENDEE_ID_KEY);
+        }
         document.getElementById('login-code').value = '';
         await loadProtectedAttendees();
       } catch (_) {
