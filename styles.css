@@ -747,6 +747,22 @@ body {
   border-radius: 6px;
 }
 
+.accom-tag {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: #e7eef5;
+  padding: 0.32rem 0.6rem;
+  border-radius: 6px;
+}
+
+.card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
 .links-row {
   display: flex;
   flex-wrap: wrap;

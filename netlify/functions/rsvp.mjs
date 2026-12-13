@@ -2,6 +2,7 @@ import { neon } from '@neondatabase/serverless';
 import { CORS_HEADERS, jsonResponse, verifyToken } from './_auth.mjs';
 
 const ALLOWED_STATUSES = new Set(['uncontacted', 'invited', 'going', 'maybe', 'not-going']);
+const ALLOWED_ACCOMMODATIONS = new Set(['none', 'one-night', 'two-nights']);
 const ADMIN_IDS = new Set([25, 60]); // 25: Lubos Kostros, 60: Beata Svecova
 
 function isSessionAdmin(session) {
@@ -39,6 +40,7 @@ export default async (req) => {
           notes,
           deceased,
           status,
+          accommodation,
           custom_phone,
           custom_email,
           custom_note,
@@ -58,6 +60,7 @@ export default async (req) => {
         notes: Array.isArray(row.notes) ? row.notes : [],
         deceased: Boolean(row.deceased),
         status: row.deceased ? 'memoriam' : row.status || 'uncontacted',
+        accommodation: row.accommodation || 'none',
         customPhone: row.custom_phone || '',
         customEmail: row.custom_email || '',
         customNote: row.custom_note || '',
@@ -94,7 +97,7 @@ export default async (req) => {
       }
 
       const existingRows = await sql`
-        SELECT deceased, status, custom_phone, custom_email, custom_note
+        SELECT deceased, status, accommodation, custom_phone, custom_email, custom_note
         FROM public.stretko_1997_rsvp
         WHERE attendee_id = ${id}
       `;
@@ -110,6 +113,14 @@ export default async (req) => {
       const nextStatus = body.status !== undefined ? String(body.status) : existing.status;
       if (!ALLOWED_STATUSES.has(nextStatus)) {
         return jsonResponse({ ok: false, error: 'Neplatný stav účasti.' }, 400);
+      }
+
+      const nextAccommodation =
+        body.accommodation !== undefined
+          ? String(body.accommodation)
+          : existing.accommodation || 'none';
+      if (!ALLOWED_ACCOMMODATIONS.has(nextAccommodation)) {
+        return jsonResponse({ ok: false, error: 'Neplatná voľba ubytovania.' }, 400);
       }
 
       const nextPhone =
@@ -129,6 +140,7 @@ export default async (req) => {
         UPDATE public.stretko_1997_rsvp
         SET
           status = ${nextStatus},
+          accommodation = ${nextAccommodation},
           custom_phone = ${nextPhone},
           custom_email = ${nextEmail},
           custom_note = ${nextNote},
@@ -141,6 +153,7 @@ export default async (req) => {
         record: {
           id,
           status: nextStatus,
+          accommodation: nextAccommodation,
           customPhone: nextPhone,
           customEmail: nextEmail,
           customNote: nextNote,

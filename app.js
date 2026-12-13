@@ -23,6 +23,12 @@
     memoriam: 'status-memoriam',
   };
 
+  const ACCOMMODATION_LABELS = {
+    none: 'Bez ubytovania',
+    'one-night': 'Jedna noc (26. 6. 2027)',
+    'two-nights': 'Dve noci (25. – 27. 6. 2027)',
+  };
+
   let state = {
     token: localStorage.getItem(TOKEN_KEY) || '',
     user: localStorage.getItem(USER_KEY) || 'Spolužiak',
@@ -134,6 +140,7 @@
     const going = list.filter((p) => p.status === 'going').length;
     const maybe = list.filter((p) => p.status === 'maybe').length;
     const notGoing = list.filter((p) => p.status === 'not-going').length;
+    const accommodationCount = list.filter((p) => !p.deceased && p.accommodation && p.accommodation !== 'none').length;
     const memoriam = list.filter((p) => p.deceased).length;
 
     setText('stat-total', total);
@@ -147,6 +154,7 @@
     setText('cnt-going', going);
     setText('cnt-maybe', maybe);
     setText('cnt-not-going', notGoing);
+    setText('cnt-accommodation', accommodationCount);
     setText('cnt-memoriam', memoriam);
   }
 
@@ -158,6 +166,7 @@
       if (state.filter === 'going' && p.status !== 'going') return false;
       if (state.filter === 'maybe' && p.status !== 'maybe') return false;
       if (state.filter === 'not-going' && p.status !== 'not-going') return false;
+      if (state.filter === 'accommodation' && (p.deceased || !p.accommodation || p.accommodation === 'none')) return false;
       if (state.filter === 'memoriam' && !p.deceased) return false;
 
       if (!q) return true;
@@ -189,6 +198,16 @@
       .map(
         ([val, label]) =>
           `<option value="${val}"${currentStatus === val ? ' selected' : ''}>${escapeHtml(label)}</option>`
+      )
+      .join('');
+  }
+
+  function renderAccommodationOptions(currentAccom) {
+    const val = currentAccom || 'none';
+    return Object.entries(ACCOMMODATION_LABELS)
+      .map(
+        ([k, label]) =>
+          `<option value="${k}"${val === k ? ' selected' : ''}>${escapeHtml(label)}</option>`
       )
       .join('');
   }
@@ -245,13 +264,23 @@
               .join('')}</div>`
           : '';
 
+        const accomHtml =
+          !p.deceased && p.accommodation && p.accommodation !== 'none'
+            ? `<div class="accom-tag">Ubytovanie: ${escapeHtml(ACCOMMODATION_LABELS[p.accommodation] || p.accommodation)}</div>`
+            : '';
+
         const footerHtml = p.deceased
           ? `<div class="card-footer"><span class="card-maiden">Spomíname s úctou</span></div>`
           : canEditPerson(p)
             ? `<div class="card-footer">
-                <select class="status-select" data-id="${p.id}" aria-label="Stav účasti pre ${escapeHtml(fullName)}">
-                  ${renderStatusOptions(p.status)}
-                </select>
+                <div class="card-controls">
+                  <select class="status-select" data-id="${p.id}" aria-label="Stav účasti pre ${escapeHtml(fullName)}">
+                    ${renderStatusOptions(p.status)}
+                  </select>
+                  <select class="status-select accommodation-select" data-id="${p.id}" aria-label="Ubytovanie pre ${escapeHtml(fullName)}">
+                    ${renderAccommodationOptions(p.accommodation)}
+                  </select>
+                </div>
                 <button type="button" class="edit-btn" data-edit-id="${p.id}">Doplniť / upraviť</button>
               </div>`
             : '';
@@ -273,6 +302,7 @@
               ${emailsHtml}
               ${noContactHtml}
             </div>
+            ${accomHtml}
             ${notesHtml}
             ${linksHtml}
             ${footerHtml}
@@ -323,6 +353,14 @@
               <button type="button" class="edit-btn" data-edit-id="${p.id}" style="margin-top:4px;">Upraviť</button>`
             : `<span class="status-badge ${STATUS_CLASSES[p.status] || 'status-uncontacted'}">${escapeHtml(STATUS_LABELS[p.status] || 'Neoslovený')}</span>`;
 
+        const accomCell = p.deceased
+          ? '—'
+          : canEditPerson(p)
+            ? `<select class="status-select accommodation-select" data-id="${p.id}" aria-label="Ubytovanie pre ${escapeHtml(fullName)}">
+                ${renderAccommodationOptions(p.accommodation)}
+              </select>`
+            : escapeHtml(ACCOMMODATION_LABELS[p.accommodation || 'none'] || 'Bez ubytovania');
+
         return `
           <tr class="${p.deceased ? 'is-memoriam' : ''}${isSelf ? ' is-self' : ''}">
             <td>#${p.id}</td>
@@ -333,6 +371,7 @@
             <td>${phones || '<span class="contact-missing">—</span>'}</td>
             <td>${emails || '<span class="contact-missing">—</span>'}</td>
             <td>${notes || '—'}</td>
+            <td>${accomCell}</td>
             <td>${actionCell}</td>
           </tr>
         `;
@@ -348,6 +387,7 @@
             <th>Telefón</th>
             <th>E-mail</th>
             <th>Poznámka / Odkazy</th>
+            <th>Ubytovanie</th>
             <th>Účasť</th>
           </tr>
         </thead>
@@ -495,6 +535,7 @@
       state.attendees[idx] = {
         ...state.attendees[idx],
         status: data.record.status,
+        accommodation: data.record.accommodation || 'none',
         customPhone: data.record.customPhone,
         customEmail: data.record.customEmail,
         customNote: data.record.customNote,
@@ -513,6 +554,7 @@
     document.getElementById('modal-title').textContent = `${person.firstName} ${person.surname}`;
     document.getElementById('edit-phone').value = person.customPhone || '';
     document.getElementById('edit-email').value = person.customEmail || '';
+    document.getElementById('edit-accommodation').value = person.accommodation || 'none';
     document.getElementById('edit-note').value = person.customNote || '';
     document.getElementById('edit-modal').hidden = false;
   }
@@ -523,7 +565,7 @@
 
   function exportCsv() {
     const merged = getMergedAttendees();
-    const header = ['ID', 'Priezvisko', 'Meno', 'Vydata/Rodna', 'Ucast', 'Telefon', 'Email', 'Poznamka'];
+    const header = ['ID', 'Priezvisko', 'Meno', 'Vydata/Rodna', 'Ucast', 'Ubytovanie', 'Telefon', 'Email', 'Poznamka'];
     const csvEscape = (v) => {
       const s = (v || '').toString();
       if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
@@ -539,6 +581,7 @@
           csvEscape(p.firstName),
           csvEscape(p.altSurname),
           csvEscape(STATUS_LABELS[p.status] || p.status),
+          csvEscape(p.deceased ? '' : ACCOMMODATION_LABELS[p.accommodation || 'none'] || ''),
           csvEscape(p.phones.join(' | ')),
           csvEscape(p.emails.map((e) => e.address).join(' | ')),
           csvEscape(p.notes.join(' | ')),
@@ -632,9 +675,10 @@
       const select = e.target.closest('.status-select');
       if (!select) return;
       const id = parseInt(select.dataset.id, 10);
+      const isAccom = select.classList.contains('accommodation-select');
       select.disabled = true;
       try {
-        await saveAttendeeUpdate(id, { status: select.value });
+        await saveAttendeeUpdate(id, isAccom ? { accommodation: select.value } : { status: select.value });
       } catch (err) {
         alert(err.message);
         await loadProtectedAttendees();
@@ -663,6 +707,7 @@
         await saveAttendeeUpdate(id, {
           customPhone: document.getElementById('edit-phone').value.trim(),
           customEmail: document.getElementById('edit-email').value.trim(),
+          accommodation: document.getElementById('edit-accommodation').value,
           customNote: document.getElementById('edit-note').value.trim(),
         });
         closeEditModal();
@@ -681,11 +726,12 @@
       submitBtn.textContent = 'Ukladám…';
 
       const status = document.getElementById('rsvp-status').value;
+      const accommodation = document.getElementById('rsvp-accommodation').value;
       const phone = document.getElementById('rsvp-phone').value.trim();
       const email = document.getElementById('rsvp-email').value.trim();
       const note = document.getElementById('rsvp-note').value.trim();
 
-      const patch = { status };
+      const patch = { status, accommodation };
       if (phone) patch.customPhone = phone;
       if (email) patch.customEmail = email;
       if (note) patch.customNote = note;
@@ -699,6 +745,7 @@
           `Stretnutie SvF Žilina 1997 (26. – 27. 6. 2027)`,
           `Meno: ${fullName}`,
           `Účasť: ${STATUS_LABELS[status] || status}`,
+          `Ubytovanie: ${ACCOMMODATION_LABELS[accommodation] || accommodation}`,
         ];
         if (phone) msgLines.push(`Telefón: ${phone}`);
         if (email) msgLines.push(`E-mail: ${email}`);
