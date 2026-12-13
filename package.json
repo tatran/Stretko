@@ -1,0 +1,9 @@
+{
+  "name": "stretko-svf-zilina-1997",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web pre stretnutie absolventov SvF Žilina, ročník 1997 (26. – 27. jún 2027)",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

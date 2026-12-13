@@ -1,5 +1,7 @@
 (function () {
-  const STORAGE_KEY = 'svf_zilina_1997_state_v1';
+  const API_BASE = 'https://svf-zilina-1997-stretko.netlify.app/.netlify/functions';
+  const TOKEN_KEY = 'svf_zilina_1997_token_v1';
+  const USER_KEY = 'svf_zilina_1997_user_v1';
   const EVENT_DATE = new Date('2027-06-26T14:00:00+02:00');
 
   const STATUS_LABELS = {
@@ -21,33 +23,13 @@
   };
 
   let state = {
-    overrides: {}, // { [id]: { status, customPhone, customEmail, customNote } }
+    token: localStorage.getItem(TOKEN_KEY) || '',
+    user: localStorage.getItem(USER_KEY) || 'Spolužiak',
+    attendees: [],
     filter: 'all',
     search: '',
     view: 'cards',
   };
-
-  function loadOverrides() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          state.overrides = parsed;
-        }
-      }
-    } catch (_) {
-      state.overrides = {};
-    }
-  }
-
-  function saveOverrides() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.overrides));
-    } catch (_) {
-      // Ignorovať chybu úložiska (napr. anonymný režim)
-    }
-  }
 
   function normalizeText(str) {
     return (str || '')
@@ -68,25 +50,26 @@
   }
 
   function getMergedAttendees() {
-    const base = Array.isArray(window.REUNION_ATTENDEES) ? window.REUNION_ATTENDEES : [];
-    return base.map((person) => {
-      const ov = state.overrides[person.id] || {};
-      const phones = [...person.phones];
-      if (ov.customPhone && !phones.includes(ov.customPhone)) {
-        phones.unshift(ov.customPhone);
+    return state.attendees.map((person) => {
+      const phones = [...(person.phones || [])];
+      if (person.customPhone && !phones.includes(person.customPhone)) {
+        phones.unshift(person.customPhone);
       }
 
-      const emails = [...person.emails];
-      if (ov.customEmail && !emails.some((e) => e.address.toLowerCase() === ov.customEmail.toLowerCase())) {
-        emails.unshift({ address: ov.customEmail, note: 'doplnené' });
+      const emails = [...(person.emails || [])];
+      if (
+        person.customEmail &&
+        !emails.some((e) => e.address.toLowerCase() === person.customEmail.toLowerCase())
+      ) {
+        emails.unshift({ address: person.customEmail, note: 'doplnené' });
       }
 
-      const notes = [...person.notes];
-      if (ov.customNote) {
-        notes.push(ov.customNote);
+      const notes = [...(person.notes || [])];
+      if (person.customNote) {
+        notes.push(person.customNote);
       }
 
-      const status = person.deceased ? 'memoriam' : ov.status || 'uncontacted';
+      const status = person.deceased ? 'memoriam' : person.status || 'uncontacted';
       const hasContact = phones.length > 0 || emails.length > 0;
 
       return {
@@ -96,9 +79,6 @@
         notes,
         status,
         hasContact,
-        customPhone: ov.customPhone || '',
-        customEmail: ov.customEmail || '',
-        customNote: ov.customNote || '',
       };
     });
   }
@@ -133,6 +113,11 @@
     secsEl.textContent = String(secs).padStart(2, '0');
   }
 
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  }
+
   function updateCounts(list) {
     const total = list.length;
     const withContact = list.filter((p) => p.hasContact).length;
@@ -142,23 +127,18 @@
     const notGoing = list.filter((p) => p.status === 'not-going').length;
     const memoriam = list.filter((p) => p.deceased).length;
 
-    const set = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = String(val);
-    };
+    setText('stat-total', total);
+    setText('stat-contacts', withContact);
+    setText('stat-confirmed', going);
+    setText('stat-missing', missingContact);
 
-    set('stat-total', total);
-    set('stat-contacts', withContact);
-    set('stat-confirmed', going);
-    set('stat-missing', missingContact);
-
-    set('cnt-all', total);
-    set('cnt-with-contact', withContact);
-    set('cnt-missing-contact', missingContact);
-    set('cnt-going', going);
-    set('cnt-maybe', maybe);
-    set('cnt-not-going', notGoing);
-    set('cnt-memoriam', memoriam);
+    setText('cnt-all', total);
+    setText('cnt-with-contact', withContact);
+    setText('cnt-missing-contact', missingContact);
+    setText('cnt-going', going);
+    setText('cnt-maybe', maybe);
+    setText('cnt-not-going', notGoing);
+    setText('cnt-memoriam', memoriam);
   }
 
   function filterAttendees(list) {
@@ -379,8 +359,7 @@
   function populateRsvpSelect() {
     const select = document.getElementById('rsvp-attendee');
     if (!select) return;
-    const base = Array.isArray(window.REUNION_ATTENDEES) ? window.REUNION_ATTENDEES : [];
-    const sorted = [...base]
+    const sorted = [...state.attendees]
       .filter((p) => !p.deceased)
       .sort((a, b) => a.surname.localeCompare(b.surname, 'sk'));
 
@@ -394,11 +373,101 @@
         .join('');
   }
 
-  function setAttendeeOverride(id, patch) {
-    const current = state.overrides[id] || {};
-    state.overrides[id] = { ...current, ...patch };
-    saveOverrides();
+  function showProtectedView() {
+    document.getElementById('auth-gate').hidden = true;
+    document.getElementById('auth-bar').hidden = false;
+    document.getElementById('protected-content').hidden = false;
+    setText('auth-user-name', state.user || 'Spolužiak');
+    populateRsvpSelect();
     render();
+  }
+
+  function showLoginView() {
+    state.token = '';
+    state.attendees = [];
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    document.getElementById('auth-gate').hidden = false;
+    document.getElementById('auth-bar').hidden = true;
+    document.getElementById('protected-content').hidden = true;
+  }
+
+  async function loadPublicStats() {
+    try {
+      const res = await fetch(`${API_BASE}/login`);
+      const data = await res.json();
+      if (data?.ok && data.stats) {
+        const s = data.stats;
+        setText('stat-total', s.total);
+        setText('stat-contacts', s.with_contact);
+        setText('stat-confirmed', s.confirmed);
+        setText('stat-missing', Math.max(0, s.total - s.with_contact - s.memoriam));
+      }
+    } catch (_) {
+      // Necháme predvolené čísla v HTML
+    }
+  }
+
+  async function loadProtectedAttendees() {
+    if (!state.token) {
+      showLoginView();
+      return false;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/rsvp`, {
+        headers: { Authorization: `Bearer ${state.token}` },
+      });
+      if (res.status === 401) {
+        showLoginView();
+        return false;
+      }
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.attendees)) {
+        state.attendees = data.attendees;
+        showProtectedView();
+        return true;
+      }
+    } catch (_) {
+      // Ak API zlyhá pri načítaní, zostaneme na aktuálnom stave
+    }
+    return false;
+  }
+
+  async function saveAttendeeUpdate(id, patch) {
+    if (!state.token) return false;
+
+    const res = await fetch(`${API_BASE}/rsvp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${state.token}`,
+      },
+      body: JSON.stringify({ id, ...patch }),
+    });
+
+    if (res.status === 401) {
+      showLoginView();
+      return false;
+    }
+
+    const data = await res.json();
+    if (!data?.ok || !data.record) {
+      throw new Error(data?.error || 'Nepodarilo sa uložiť zmenu.');
+    }
+
+    const idx = state.attendees.findIndex((p) => p.id === id);
+    if (idx !== -1) {
+      state.attendees[idx] = {
+        ...state.attendees[idx],
+        status: data.record.status,
+        customPhone: data.record.customPhone,
+        customEmail: data.record.customEmail,
+        customNote: data.record.customNote,
+      };
+      render();
+    }
+    return true;
   }
 
   function openEditModal(id) {
@@ -455,6 +524,47 @@
   }
 
   function bindEvents() {
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('login-submit-btn');
+      errEl.hidden = true;
+      btn.disabled = true;
+      btn.textContent = 'Overujem…';
+
+      try {
+        const name = document.getElementById('login-name').value.trim();
+        const code = document.getElementById('login-code').value.trim();
+        const res = await fetch(`${API_BASE}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, code }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok || !data.token) {
+          errEl.textContent = data?.error || 'Prihlásenie zlyhalo.';
+          errEl.hidden = false;
+          return;
+        }
+        state.token = data.token;
+        state.user = data.user || 'Spolužiak';
+        localStorage.setItem(TOKEN_KEY, state.token);
+        localStorage.setItem(USER_KEY, state.user);
+        document.getElementById('login-code').value = '';
+        await loadProtectedAttendees();
+      } catch (_) {
+        errEl.textContent = 'Nepodarilo sa spojiť so serverom.';
+        errEl.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Prihlásiť sa a zobraziť zoznam';
+      }
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      showLoginView();
+    });
+
     document.getElementById('search-input').addEventListener('input', (e) => {
       state.search = e.target.value;
       render();
@@ -478,11 +588,19 @@
       });
     });
 
-    document.getElementById('attendees-container').addEventListener('change', (e) => {
+    document.getElementById('attendees-container').addEventListener('change', async (e) => {
       const select = e.target.closest('.status-select');
       if (!select) return;
       const id = parseInt(select.dataset.id, 10);
-      setAttendeeOverride(id, { status: select.value });
+      select.disabled = true;
+      try {
+        await saveAttendeeUpdate(id, { status: select.value });
+      } catch (err) {
+        alert(err.message);
+        await loadProtectedAttendees();
+      } finally {
+        select.disabled = false;
+      }
     });
 
     document.getElementById('attendees-container').addEventListener('click', (e) => {
@@ -498,21 +616,29 @@
       if (e.target.id === 'edit-modal') closeEditModal();
     });
 
-    document.getElementById('edit-form').addEventListener('submit', (e) => {
+    document.getElementById('edit-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = parseInt(document.getElementById('edit-id').value, 10);
-      setAttendeeOverride(id, {
-        customPhone: document.getElementById('edit-phone').value.trim(),
-        customEmail: document.getElementById('edit-email').value.trim(),
-        customNote: document.getElementById('edit-note').value.trim(),
-      });
-      closeEditModal();
+      try {
+        await saveAttendeeUpdate(id, {
+          customPhone: document.getElementById('edit-phone').value.trim(),
+          customEmail: document.getElementById('edit-email').value.trim(),
+          customNote: document.getElementById('edit-note').value.trim(),
+        });
+        closeEditModal();
+      } catch (err) {
+        alert(err.message);
+      }
     });
 
-    document.getElementById('rsvp-form').addEventListener('submit', (e) => {
+    document.getElementById('rsvp-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = parseInt(document.getElementById('rsvp-attendee').value, 10);
       if (!id) return;
+
+      const submitBtn = document.getElementById('rsvp-submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Ukladám…';
 
       const status = document.getElementById('rsvp-status').value;
       const phone = document.getElementById('rsvp-phone').value.trim();
@@ -523,21 +649,29 @@
       if (phone) patch.customPhone = phone;
       if (email) patch.customEmail = email;
       if (note) patch.customNote = note;
-      setAttendeeOverride(id, patch);
 
-      const person = getMergedAttendees().find((p) => p.id === id);
-      const fullName = person ? `${person.firstName} ${person.surname}` : `#${id}`;
-      const msgLines = [
-        `Stretnutie SvF Žilina 1997 (26. – 27. 6. 2027)`,
-        `Meno: ${fullName}`,
-        `Účasť: ${STATUS_LABELS[status] || status}`,
-      ];
-      if (phone) msgLines.push(`Telefón: ${phone}`);
-      if (email) msgLines.push(`E-mail: ${email}`);
-      if (note) msgLines.push(`Poznámka: ${note}`);
+      try {
+        await saveAttendeeUpdate(id, patch);
 
-      document.getElementById('rsvp-message-preview').textContent = msgLines.join('\n');
-      document.getElementById('rsvp-feedback').hidden = false;
+        const person = getMergedAttendees().find((p) => p.id === id);
+        const fullName = person ? `${person.firstName} ${person.surname}` : `#${id}`;
+        const msgLines = [
+          `Stretnutie SvF Žilina 1997 (26. – 27. 6. 2027)`,
+          `Meno: ${fullName}`,
+          `Účasť: ${STATUS_LABELS[status] || status}`,
+        ];
+        if (phone) msgLines.push(`Telefón: ${phone}`);
+        if (email) msgLines.push(`E-mail: ${email}`);
+        if (note) msgLines.push(`Poznámka: ${note}`);
+
+        document.getElementById('rsvp-message-preview').textContent = msgLines.join('\n');
+        document.getElementById('rsvp-feedback').hidden = false;
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Uložiť účasť do databázy';
+      }
     });
 
     document.getElementById('copy-rsvp-btn').addEventListener('click', async () => {
@@ -555,20 +689,13 @@
     });
 
     document.getElementById('export-csv-btn').addEventListener('click', exportCsv);
-
-    document.getElementById('reset-data-btn').addEventListener('click', () => {
-      if (window.confirm('Naozaj chcete vymazať lokálne zmeny účasti a vrátiť pôvodný zoznam z CSV?')) {
-        state.overrides = {};
-        saveOverrides();
-        render();
-      }
-    });
   }
 
-  loadOverrides();
-  populateRsvpSelect();
   bindEvents();
   updateCountdown();
   setInterval(updateCountdown, 1000);
-  render();
+  loadPublicStats();
+  if (state.token) {
+    loadProtectedAttendees();
+  }
 })();

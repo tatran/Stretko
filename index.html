@@ -23,8 +23,8 @@
       <nav class="nav" aria-label="Hlavná navigácia">
         <a href="#uvod">Úvod</a>
         <a href="#program">Program</a>
-        <a href="#spoluziaci">Spolužiaci</a>
-        <a href="#rsvp" class="nav-cta">Potvrdiť účasť</a>
+        <a href="#auth-section">Spolužiaci</a>
+        <a href="#auth-section" class="nav-cta">Potvrdiť účasť</a>
       </nav>
     </div>
   </header>
@@ -55,8 +55,8 @@
           </div>
 
           <div class="hero-actions">
-            <a href="#rsvp" class="btn btn-primary">Potvrdiť účasť (RSVP)</a>
-            <a href="#spoluziaci" class="btn btn-secondary">Zoznam spolužiakov (75)</a>
+            <a href="#auth-section" class="btn btn-primary">Prihlásiť sa (spolužiaci)</a>
+            <a href="#program" class="btn btn-secondary">Predbežný program</a>
           </div>
         </div>
 
@@ -190,120 +190,156 @@
       </div>
     </section>
 
-    <!-- ZOZNAM SPOLUZIAKOV -->
-    <section id="spoluziaci" class="section">
+    <!-- PRIHLASENIE PRE SPOLUZIAKOV -->
+    <section id="auth-section" class="section">
       <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">Zoznam z CSV databázy</span>
-            <h2>Spolužiaci ročníka 1997</h2>
-          </div>
-          <p class="section-note">
-            Zoznam obsahuje všetkých 75 spolužiakov. Pomôžte nám doplniť chýbajúce kontakty alebo zaznačiť, kto sa chystá prísť.
-            <br /><small>Zmeny stavu účasti a doplnené kontakty sa ukladajú priamo vo vašom prehliadači (môžete ich kedykoľvek exportovať do CSV).</small>
-          </p>
-        </div>
-
-        <div class="toolbar">
-          <div class="search-wrap">
-            <label for="search-input" class="sr-only">Vyhľadať spolužiaka</label>
-            <input
-              type="search"
-              id="search-input"
-              placeholder="Hľadať meno, priezvisko, e-mail, telefón, poznámku…"
-              autocomplete="off"
-            />
-          </div>
-
-          <div class="toolbar-actions">
-            <div class="view-toggle" role="group" aria-label="Prepnutie zobrazenia">
-              <button type="button" class="toggle-btn active" data-view="cards">Karty</button>
-              <button type="button" class="toggle-btn" data-view="table">Tabuľka</button>
-            </div>
-            <button type="button" class="btn btn-outline btn-sm" id="export-csv-btn">Exportovať CSV</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="reset-data-btn" title="Vrátiť pôvodné dáta z CSV">Obnoviť</button>
-          </div>
-        </div>
-
-        <div class="filter-pills" id="filter-pills" role="tablist" aria-label="Filtrovať spolužiakov">
-          <button type="button" class="filter-pill active" data-filter="all">Všetci <span class="count" id="cnt-all">75</span></button>
-          <button type="button" class="filter-pill" data-filter="with-contact">S kontaktom <span class="count" id="cnt-with-contact">57</span></button>
-          <button type="button" class="filter-pill" data-filter="missing-contact">Chýba kontakt <span class="count" id="cnt-missing-contact">17</span></button>
-          <button type="button" class="filter-pill" data-filter="going">Príde <span class="count" id="cnt-going">0</span></button>
-          <button type="button" class="filter-pill" data-filter="maybe">Možno <span class="count" id="cnt-maybe">0</span></button>
-          <button type="button" class="filter-pill" data-filter="not-going">Nepríde <span class="count" id="cnt-not-going">0</span></button>
-          <button type="button" class="filter-pill" data-filter="memoriam">In memoriam <span class="count" id="cnt-memoriam">1</span></button>
-        </div>
-
-        <div id="results-summary" class="results-summary" aria-live="polite"></div>
-
-        <div id="attendees-container" class="attendees-grid"></div>
-      </div>
-    </section>
-
-    <!-- RSVP / DOPLNENIE KONTAKTU -->
-    <section id="rsvp" class="section section-alt">
-      <div class="container rsvp-layout">
-        <div class="rsvp-info">
-          <span class="section-kicker">Nahlásenie účasti</span>
-          <h2>Prídeš na stretnutie 26. – 27. júna 2027?</h2>
+        <div id="auth-gate" class="auth-gate-card">
+          <span class="section-kicker">Chránená sekcia pre ročník 1997</span>
+          <h2>Zoznam spolužiakov a potvrdenie účasti</h2>
           <p>
-            Vyber si svoje meno zo zoznamu, označ svoju účasť a prípadne doplň alebo aktualizuj svoj telefón či e-mail.
-            Ak vieš kontakt na niekoho, komu v zozname chýba, môžeš ho doplniť aj priamo v karte spolužiaka.
+            Celé mená a kontaktné údaje spolužiakov sú chránené a viditeľné iba po prihlásení.
+            Zadajte svoje meno a prístupový kód ročníka.
           </p>
-          <div class="rsvp-tips">
-            <div class="tip-box">
-              <strong>Ako to funguje?</strong>
-              <p>Tvoje údaje sa hneď zapíšu do prehľadného zoznamu na tejto stránke a vygeneruje sa krátka správa, ktorú môžeš jedným kliknutím skopírovať a poslať organizátorovi do WhatsAppu alebo e-mailom.</p>
+          <form id="login-form" class="login-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="login-name">Tvoje meno (nepovinné)</label>
+                <input type="text" id="login-name" placeholder="napr. Peter Ančinec" autocomplete="name" />
+              </div>
+              <div class="form-group">
+                <label for="login-code">Prístupový kód *</label>
+                <input type="password" id="login-code" required placeholder="Zadajte kód ročníka" />
+              </div>
             </div>
-          </div>
+            <p id="login-error" class="auth-error" hidden></p>
+            <button type="submit" class="btn btn-primary" id="login-submit-btn">Prihlásiť sa a zobraziť zoznam</button>
+          </form>
         </div>
 
-        <form id="rsvp-form" class="rsvp-card">
-          <div class="form-group">
-            <label for="rsvp-attendee">Tvoje meno zo zoznamu *</label>
-            <select id="rsvp-attendee" required>
-              <option value="">— Vyber si svoje meno —</option>
-            </select>
+        <div id="auth-bar" class="auth-bar" hidden>
+          <div>
+            Prihlásený ako <strong id="auth-user-name">Spolužiak</strong> · dáta sa ukladajú priamo do zdieľanej databázy
           </div>
-
-          <div class="form-group">
-            <label for="rsvp-status">Účasť na stretnutí *</label>
-            <select id="rsvp-status" required>
-              <option value="going">Určite prídem (26. – 27. 6. 2027)</option>
-              <option value="maybe">Možno prídem / ešte neviem</option>
-              <option value="not-going">Bohužiaľ neprídem</option>
-            </select>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="rsvp-phone">Telefón (nepovinné)</label>
-              <input type="tel" id="rsvp-phone" placeholder="napr. 0905 123 456" />
-            </div>
-            <div class="form-group">
-              <label for="rsvp-email">E-mail (nepovinné)</label>
-              <input type="email" id="rsvp-email" placeholder="napr. meno@domena.sk" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="rsvp-note">Poznámka / odkaz (ubytovanie, strava, pozdrav…)</label>
-            <textarea id="rsvp-note" rows="3" placeholder="Napr. Prídem aj s nocľahom, teším sa na všetkých!"></textarea>
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-block">Uložiť účasť a pripraviť správu</button>
-
-          <div id="rsvp-feedback" class="rsvp-feedback" hidden>
-            <p class="feedback-ok">Účasť bola uložená do zoznamu!</p>
-            <div class="copy-box">
-              <pre id="rsvp-message-preview"></pre>
-              <button type="button" class="btn btn-secondary btn-sm" id="copy-rsvp-btn">Skopírovať správu pre organizátora</button>
-            </div>
-          </div>
-        </form>
+          <button type="button" class="btn btn-outline btn-sm" id="logout-btn">Odhlásiť sa</button>
+        </div>
       </div>
     </section>
+
+    <div id="protected-content" hidden>
+      <!-- ZOZNAM SPOLUZIAKOV -->
+      <section id="spoluziaci" class="section" style="padding-top: 1rem;">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="section-kicker">Zdieľaná databáza ročníka</span>
+              <h2>Spolužiaci ročníka 1997</h2>
+            </div>
+            <p class="section-note">
+              Zoznam obsahuje všetkých 75 spolužiakov. Pomôžte nám doplniť chýbajúce kontakty alebo zaznačiť, kto sa chystá prísť.
+              <br /><small>Všetky zmeny sa ukladajú priamo do databázy a okamžite ich vidia všetci prihlásení spolužiaci.</small>
+            </p>
+          </div>
+
+          <div class="toolbar">
+            <div class="search-wrap">
+              <label for="search-input" class="sr-only">Vyhľadať spolužiaka</label>
+              <input
+                type="search"
+                id="search-input"
+                placeholder="Hľadať meno, priezvisko, e-mail, telefón, poznámku…"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="toolbar-actions">
+              <div class="view-toggle" role="group" aria-label="Prepnutie zobrazenia">
+                <button type="button" class="toggle-btn active" data-view="cards">Karty</button>
+                <button type="button" class="toggle-btn" data-view="table">Tabuľka</button>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="export-csv-btn">Exportovať CSV</button>
+            </div>
+          </div>
+
+          <div class="filter-pills" id="filter-pills" role="tablist" aria-label="Filtrovať spolužiakov">
+            <button type="button" class="filter-pill active" data-filter="all">Všetci <span class="count" id="cnt-all">75</span></button>
+            <button type="button" class="filter-pill" data-filter="with-contact">S kontaktom <span class="count" id="cnt-with-contact">57</span></button>
+            <button type="button" class="filter-pill" data-filter="missing-contact">Chýba kontakt <span class="count" id="cnt-missing-contact">17</span></button>
+            <button type="button" class="filter-pill" data-filter="going">Príde <span class="count" id="cnt-going">0</span></button>
+            <button type="button" class="filter-pill" data-filter="maybe">Možno <span class="count" id="cnt-maybe">0</span></button>
+            <button type="button" class="filter-pill" data-filter="not-going">Nepríde <span class="count" id="cnt-not-going">0</span></button>
+            <button type="button" class="filter-pill" data-filter="memoriam">In memoriam <span class="count" id="cnt-memoriam">1</span></button>
+          </div>
+
+          <div id="results-summary" class="results-summary" aria-live="polite"></div>
+
+          <div id="attendees-container" class="attendees-grid"></div>
+        </div>
+      </section>
+
+      <!-- RSVP / DOPLNENIE KONTAKTU -->
+      <section id="rsvp" class="section section-alt">
+        <div class="container rsvp-layout">
+          <div class="rsvp-info">
+            <span class="section-kicker">Nahlásenie účasti</span>
+            <h2>Prídeš na stretnutie 26. – 27. júna 2027?</h2>
+            <p>
+              Vyber si svoje meno zo zoznamu, označ svoju účasť a prípadne doplň alebo aktualizuj svoj telefón či e-mail.
+              Ak vieš kontakt na niekoho, komu v zozname chýba, môžeš ho doplniť aj priamo v karte spolužiaka.
+            </p>
+            <div class="rsvp-tips">
+              <div class="tip-box">
+                <strong>Ako to funguje?</strong>
+                <p>Tvoje údaje sa hneď uložia do zdieľanej databázy stretnutia a zároveň si môžeš skopírovať krátku správu do WhatsAppu alebo e-mailu.</p>
+              </div>
+            </div>
+          </div>
+
+          <form id="rsvp-form" class="rsvp-card">
+            <div class="form-group">
+              <label for="rsvp-attendee">Tvoje meno zo zoznamu *</label>
+              <select id="rsvp-attendee" required>
+                <option value="">— Vyber si svoje meno —</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="rsvp-status">Účasť na stretnutí *</label>
+              <select id="rsvp-status" required>
+                <option value="going">Určite prídem (26. – 27. 6. 2027)</option>
+                <option value="maybe">Možno prídem / ešte neviem</option>
+                <option value="not-going">Bohužiaľ neprídem</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="rsvp-phone">Telefón (nepovinné)</label>
+                <input type="tel" id="rsvp-phone" placeholder="napr. 0905 123 456" />
+              </div>
+              <div class="form-group">
+                <label for="rsvp-email">E-mail (nepovinné)</label>
+                <input type="email" id="rsvp-email" placeholder="napr. meno@domena.sk" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="rsvp-note">Poznámka / odkaz (ubytovanie, strava, pozdrav…)</label>
+              <textarea id="rsvp-note" rows="3" placeholder="Napr. Prídem aj s nocľahom, teším sa na všetkých!"></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="rsvp-submit-btn">Uložiť účasť do databázy</button>
+
+            <div id="rsvp-feedback" class="rsvp-feedback" hidden>
+              <p class="feedback-ok">Účasť bola uložená do zdieľanej databázy!</p>
+              <div class="copy-box">
+                <pre id="rsvp-message-preview"></pre>
+                <button type="button" class="btn btn-secondary btn-sm" id="copy-rsvp-btn">Skopírovať správu pre organizátora</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
   </main>
 
   <footer class="site-footer">
@@ -347,7 +383,6 @@
     </div>
   </div>
 
-  <script src="data/attendees.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
